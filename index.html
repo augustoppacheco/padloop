@@ -363,7 +363,7 @@ details summary{cursor:pointer;color:var(--txt);font-weight:700}
   • Só um loop toca por vez. Tocando em outro botão, a troca acontece no próximo compasso (ex.: do Verso pro Refrão mais pesado). Se você tocar logo depois do “1”, a troca ainda vale para esse compasso.<br>
   • Tocar no loop que está tocando: ele sai no próximo compasso. Tocar de novo antes disso: ele continua. “Parar loop” para na hora.<br>
   • Os loops seguem o BPM: mudou o andamento, eles aceleram ou desaceleram junto. (Um áudio longo, tipo um trecho de baixo, não muda de velocidade; só as batidas.)<br>
-  • Sons: a lista “Sons” tem os instrumentos que os loops usam. No ⚙ de cada som você escolhe um áudio do iPhone (app Arquivos), nome, volume e equalizador. Os sons 1–5 vêm com sons de teste do app.<br>
+  • Sons: a lista “Sons” tem os instrumentos que os loops usam. No ⚙ de cada som você escolhe um áudio do iPhone (app Arquivos), nome, volume e equalizador. Os sons 1–6 vêm com sons de teste do app (bumbo, caixa, chimbal, pad, baixo e bell).<br>
   • Botão grande do meio (Pausar/Voltar): pausa na hora o loop, sem mexer na ambiência nem no clique. Tocando de novo, ele volta no próximo compasso, a partir do compasso seguinte ao da pausa. No teclado: Enter ou P.<br>
   • Ambiência: carregue um arquivo por tom (C a B). Toque num tom e ele entra no próximo compasso, trocando suavemente do tom anterior. Toque no centro (ou no tom ativo) pra parar.<br>
   • Kit: “Exportar kit” salva sons, loops, ambiência e BPM num arquivo; mande por AirDrop e use “Importar kit” no outro aparelho.<br>
@@ -397,7 +397,7 @@ details summary{cursor:pointer;color:var(--txt);font-weight:700}
   </div>
   <div class="sec">
     <span class="lbl">Instrumentos e batidas</span>
-    <p class="mut" style="margin:-4px 0 10px">Marque em quais tempos cada som bate (“e” = contratempo). Dá pra mexer com o loop tocando: muda na hora.</p>
+    <p class="mut" style="margin:-4px 0 10px">Até 6 instrumentos por loop. Marque em quais tempos cada som bate (“e” = contratempo). Dá pra mexer com o loop tocando: muda na hora.</p>
     <div class="row" id="lBarRow" style="margin-bottom:10px"><span class="mut">Compasso</span><div class="seg" id="lBarTabs"></div><button id="lCopy" style="padding:7px 12px;font-size:13px">Copiar para os outros</button></div>
     <div id="lTracks"></div>
     <button id="lAdd" style="width:100%">+ Adicionar instrumento</button>
@@ -456,7 +456,7 @@ window.__errs=[];window.addEventListener('error',e=>{__errs.push(e.message)});wi
 (function(){
 const NPADS=8;
 const COLORS=['#ff5d73','#ffb020','#4fd18b','#4fc3f7','#a78bfa','#f472b6','#facc15','#94a3b8'];
-const DEMOS=[['kick1','Bumbo'],['snare1','Caixa'],['hat1','Chimbal'],['pad','Pad ambiente'],['bass','Baixo']];
+const DEMOS=[['kick1','Bumbo'],['snare1','Caixa'],['hat1','Chimbal'],['pad','Pad ambiente'],['bass','Baixo'],['bell','Bell']];
 const S={cycle:4,bpm:90,beats:4,quant:'now',route:'clickL',clickOn:true,clickVol:0.8,musicVol:0.9,ambVol:0.8,ambFade:2,ambSet:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem('padloop_s')||'{}'))}catch(e){}
 if(S.qv!==2){S.quant='now';S.qv=2}  // "Na hora" virou o padrão
@@ -576,6 +576,7 @@ function makeDemo(kind){
     const bf=ctx.createBuffer(1,n,sr);bf.getChannelData(0).set(o);return bf}
   if(kind==='kick'){for(let b=0;b<B;b++)add(b*spb,0.45,t=>Math.tanh(Math.sin(2*Math.PI*(55*t+160*(1-Math.exp(-35*t))/35))*Math.exp(-6*t)*2.2+(Math.random()*2-1)*Math.exp(-t*400)*0.6+Math.sin(2*Math.PI*2400*t)*Math.exp(-t*250)*0.4))}
   if(kind==='snare'){backbeats.forEach(b=>{let p=0;add(b*spb,0.3,t=>{const x=Math.random()*2-1,y=x-p*0.6;p=x;return y*Math.exp(-20*t)*0.7+Math.sin(2*Math.PI*190*t)*Math.exp(-30*t)*0.5})})}
+  if(kind==='bell'){const n=Math.round(2.2*sr),bf=ctx.createBuffer(1,n,sr),o=bf.getChannelData(0),P=[[880,1,2.2],[2400,.45,4],[3960,.25,6],[5520,.12,9]];for(let k=0;k<n;k++){const t=k/sr;let v=0;P.forEach(x=>{v+=x[1]*Math.sin(2*Math.PI*x[0]*t)*Math.exp(-x[2]*t)});o[k]=v*0.45*Math.min(1,t/0.002)}return bf}
   if(kind==='hat1'){const n=Math.round(0.09*sr),bf=ctx.createBuffer(1,n,sr),o=bf.getChannelData(0);let pp=0;for(let k=0;k<n;k++){const x=Math.random()*2-1,y=x-pp;pp=x;o[k]=y*Math.exp(-55*k/sr)*0.5}return bf}
   if(kind==='hat'){for(let h=0;h<B*2;h++){let p=0;const a=h%2?0.55:1;add(h*spb/2,0.08,t=>{const x=Math.random()*2-1,y=x-p;p=x;return y*Math.exp(-60*t)*0.4*a})}}
   if(kind==='bass'){const nf=[55,55,65.41,73.42,82.41,55];for(let b=0;b<B;b++){const f=nf[b%nf.length];add(b*spb,spb*0.9,t=>{const e=Math.min(1,t/0.005)*Math.exp(-3*t);return(Math.sin(2*Math.PI*f*t)+0.45*Math.sin(4*Math.PI*f*t)+0.2*Math.sin(6*Math.PI*f*t))*e})}}
@@ -848,7 +849,7 @@ function lBuild(){
       b._k=k;gr.appendChild(b);stepEls.push(b)}
     box.appendChild(gr);wrap.appendChild(box)});
   if(!l.tracks.length)wrap.innerHTML='<p class="mut" style="margin:0 0 10px">Nenhum instrumento ainda. Toque em “+ Adicionar instrumento”, escolha o som e marque em quais tempos ele bate.</p>';
-  $('lAdd').style.display=l.tracks.length>=12?'none':'';
+  $('lAdd').style.display=l.tracks.length>=6?'none':'';   // até 6 instrumentos por loop
   document.querySelectorAll('#lmodal input[type=range]').forEach(paintRange);lastNow=null}
 let lastNow=null;
 function stepNow(p){const key=p&&p.bar===lBar?p.pos:-1;if(key===lastNow)return;lastNow=key;for(const b of stepEls)b.classList.toggle('now',b._k===key)}
@@ -858,7 +859,7 @@ $('lName').addEventListener('input',()=>{if(!editL)return;editL.name=$('lName').
 $('lBars').onclick=e=>{const b=e.target.closest('button');if(!b||!editL)return;const n=+b.dataset.v;editL.bars=n;editL.tracks.forEach(tr=>growBars(tr,n));saveLoops();lBuild();lview1(editL)};
 $('lSub').onclick=e=>{const b=e.target.closest('button');if(!b||!editL)return;editL.sub=+b.dataset.v;saveLoops();lBuild()};
 $('lCopy').onclick=()=>{const l=editL;if(!l)return;l.tracks.forEach(tr=>{const src=tr.st[lBar]||emptyBar();for(let b=0;b<l.bars;b++)if(b!==lBar)tr.st[b]=src.slice()});saveLoops();$('lCopy').textContent='Copiado ✓';setTimeout(()=>{$('lCopy').textContent='Copiar para os outros'},1200)};
-$('lAdd').onclick=()=>{const l=editL;if(!l)return;const used=l.tracks.map(t=>t.s);let s=0;for(let k=0;k<NPADS;k++)if(pads[k].buffer&&used.indexOf(k)<0){s=k;break}
+$('lAdd').onclick=()=>{const l=editL;if(!l||l.tracks.length>=6)return;const used=l.tracks.map(t=>t.s);let s=0;for(let k=0;k<NPADS;k++)if(pads[k].buffer&&used.indexOf(k)<0){s=k;break}
   const st=[];for(let b=0;b<l.bars;b++)st.push(emptyBar());l.tracks.push({s,vol:1,st});saveLoops();lBuild();lview1(l);lPlayView()};
 $('lPlay').onclick=()=>{const l=editL;if(!l||!ctx)return;if(L.cur===l.i&&L.next===null)stopLoopNow();else tapLoop(l.i,ctx.currentTime)};
 $('lClear').onclick=()=>{const l=editL;if(!l)return;if(!confirm('Apagar tudo deste loop?'))return;if(L.cur===l.i)stopLoopNow();if(L.next===l.i)L.next=null;l.tracks=[];l.name='';$('lName').value='';saveLoops();lBuild();lview()};
