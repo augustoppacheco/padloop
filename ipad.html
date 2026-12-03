@@ -253,9 +253,10 @@ details summary{cursor:pointer;color:var(--txt);font-weight:700}
 .srow button:disabled{opacity:.35}
 /* editor de loop */
 .trk{background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:10px}
-.trh{display:flex;gap:6px;align-items:center;margin-bottom:8px}
-.trh select{flex:1;min-width:0;padding-top:8px;padding-bottom:8px}
-.trh input[type=range]{width:60px;flex:none}
+.trh{display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.trh select{flex:1 1 100%;min-width:0;padding-top:8px;padding-bottom:8px}
+.trh input[type=range]{flex:1;min-width:60px;width:auto}
+.nogap .trh select{margin-bottom:6px}
 .trh button{width:38px;height:38px;padding:0;flex:none;border-radius:11px}
 .steps{display:grid;grid-gap:4px;gap:4px}
 .steps button{height:40px;padding:0;border-radius:10px;font-size:12px;font-weight:800;color:var(--mut);min-width:0}
@@ -438,9 +439,11 @@ details summary{cursor:pointer;color:var(--txt);font-weight:700}
   </div>
   <div class="sec">
     <span class="lbl">Instrumentos e batidas</span>
-    <p class="mut" style="margin:-4px 0 10px">Até 6 instrumentos por loop. Marque em quais tempos cada som bate (“e” = contratempo). Dá pra mexer com o loop tocando: muda na hora.</p>
+    <p class="mut" style="margin:-4px 0 10px">Até 6 instrumentos por loop. Escolha o som na lista ou toque em 📁 para pegar um áudio seu do app Arquivos. Marque em quais tempos cada som bate (“e” = contratempo). Dá pra mexer com o loop tocando: muda na hora.</p>
     <div class="row" id="lBarRow" style="margin-bottom:10px"><span class="mut">Compasso</span><div class="seg" id="lBarTabs"></div><button id="lCopy" style="padding:7px 12px;font-size:13px">Copiar para os outros</button></div>
     <div id="lTracks"></div>
+    <input type="file" id="lFile" accept="audio/*,.mp3,.wav,.m4a,.aif,.aiff,.caf,.aac,.ogg,.flac" style="display:none">
+    <div class="mut" id="lMsg" style="margin:-2px 0 10px"></div>
     <button id="lAdd" style="width:100%">+ Adicionar instrumento</button>
   </div>
   <div class="row" style="justify-content:space-between">
@@ -860,7 +863,7 @@ let diagN=0;
 let editL=null,lBar=0,stepEls=[];
 function sndName(k){const p=pads[k];return (k+1)+' · '+(p&&p.buffer?(p.name||('Som '+(k+1))):(p&&p.name?p.name+' (sem áudio)':'(vazio)'))}
 function openLoop(l){
-  editL=l;lBar=0;$('lNum').textContent=l.i+1;$('lName').value=l.name||'';
+  editL=l;lBar=0;$('lNum').textContent=l.i+1;$('lMsg').textContent='';$('lName').value=l.name||'';
   const c=$('lColors');c.innerHTML='';COLORS.forEach(col=>{const b=document.createElement('button');b.style.background=col;if(col===l.color)b.className='sel';
     b.onclick=()=>{l.color=col;[...c.children].forEach(x=>x.classList.remove('sel'));b.classList.add('sel');lview1(l);saveLoops()};c.appendChild(b)});
   lBuild();$('lmodal').classList.remove('hidden');lPlayView()}
@@ -877,12 +880,14 @@ function lBuild(){
     const hd=document.createElement('div');hd.className='trh';
     const se=document.createElement('select');for(let k=0;k<NPADS;k++){const o=document.createElement('option');o.value=String(k);o.textContent=sndName(k);se.appendChild(o)}se.value=String(tr.s);
     se.onchange=()=>{tr.s=+se.value;tr._v=null;saveLoops();if(!running)preview(pads[tr.s])};
+    const fo=document.createElement('button');fo.textContent='📁';fo.title='Escolher áudio dos Arquivos';fo.setAttribute('aria-label','Escolher áudio dos Arquivos');
+    fo.onclick=()=>{lFileTr=tr;$('lFile').value='';$('lFile').click()};
     const pl=document.createElement('button');pl.textContent='▶';pl.title='Ouvir';pl.onclick=()=>preview(pads[tr.s]);
     const vo=document.createElement('input');vo.type='range';vo.min='0';vo.max='1';vo.step='0.01';vo.value=String(tr.vol);vo.setAttribute('aria-label','Volume');
     vo.oninput=()=>{tr.vol=+vo.value;saveLoops()};
     const x=document.createElement('button');x.className='x';x.textContent='✕';x.setAttribute('aria-label','Tirar instrumento');
     x.onclick=()=>{l.tracks.splice(ti,1);if(tr._v&&ctx)fadeOut(tr._v,ctx.currentTime);saveLoops();lBuild();lview1(l)};
-    hd.appendChild(se);hd.appendChild(pl);hd.appendChild(vo);hd.appendChild(x);box.appendChild(hd);
+    hd.appendChild(se);hd.appendChild(fo);hd.appendChild(pl);hd.appendChild(vo);hd.appendChild(x);box.appendChild(hd);
     const gr=document.createElement('div');gr.className='steps';gr.style.gridTemplateColumns='repeat('+cols+',1fr)';
     const row=tr.st[lBar]||(tr.st[lBar]=emptyBar());
     for(let bt=0;bt<bpb;bt++)for(let q=0;q<4;q+=stp){const k=bt*4+q,b=document.createElement('button');b.textContent=stepLbl4(q,bt);if(q===0)b.classList.add('bt');b.classList.toggle('on',!!row[k]);
@@ -989,16 +994,31 @@ $('modal').addEventListener('click',e=>{if(e.target.id==='modal')$('mClose').cli
 function preview(p){if(!ctx||!p||!p.buffer)return;wake();const s2=ctx.createBufferSource();s2.buffer=p.buffer;s2.connect(p.gain);s2.start();try{s2.stop(ctx.currentTime+Math.min(p.buffer.duration,4))}catch(e){}}
 function commit(){const p=editing;if(!p)return;p.name=$('mName').value.trim();p.mode=$('mMode').value;p.entry=$('mEntry').value;$('mBarsWrap').style.display=p.mode==='loop'?'':'none';$('mStepsWrap').style.display=p.mode==='steps'?'':'none';p.bars=$('mBars').value;p.vol=+$('mVol').value;if(p.gain)p.gain.gain.setTargetAtTime(p.vol,ctx.currentTime,0.01);view(p);savePad(p)}
 ['mName','mMode','mEntry','mBars','mVol'].forEach(id=>{$(id).addEventListener('input',commit);$(id).addEventListener('change',commit)});
+/* coloca um arquivo de áudio num som (usado no ⚙ do som e no 📁 do editor de loop) */
+async function loadSoundFile(p,f){
+  const ab=await f.arrayBuffer();const buf=await decode(ab);
+  if(p.voice&&ctx)stopVoice(p,ctx.currentTime);p.state='idle';
+  const auto=!p.name||p.name===(DEMOS[p.i]||[])[1]||(p.fileName&&p.name===p.fileName.replace(/\.[^.]+$/,'').slice(0,22));
+  p.buffer=buf;p.bytes=ab;p.demo=null;p.fileName=f.name;
+  if(auto)p.name=f.name.replace(/\.[^.]+$/,'').slice(0,22);
+  view(p);savePad(p);return buf}
 $('mFile').addEventListener('change',async e=>{
   const f=e.target.files&&e.target.files[0];if(!f||!editing)return;const p=editing;
   $('mInfo').textContent='Carregando…';
-  try{const ab=await f.arrayBuffer();const buf=await decode(ab);
-    if(p.voice&&ctx)stopVoice(p,ctx.currentTime);p.state='idle';
-    p.buffer=buf;p.bytes=ab;p.demo=null;p.fileName=f.name;
-    if(!$('mName').value.trim()||p.name===(DEMOS[p.i]||[])[1]){p.name=f.name.replace(/\.[^.]+$/,'').slice(0,22);$('mName').value=p.name}
+  try{const buf=await loadSoundFile(p,f);$('mName').value=p.name;
     $('mInfo').textContent='Arquivo: '+f.name+' · '+buf.duration.toFixed(2)+' s';
     commit();
   }catch(err){$('mInfo').textContent='Não consegui abrir esse arquivo. Tente WAV, MP3 ou M4A.'}
+});
+let lFileTr=null;
+$('lFile').addEventListener('change',async e=>{
+  const f=e.target.files&&e.target.files[0],tr=lFileTr;lFileTr=null;if(!f||!tr||!editL)return;
+  const p=pads[tr.s];$('lMsg').textContent='Carregando '+f.name+'…';
+  try{await loadSoundFile(p,f);
+    let n=0;loops.forEach(l=>l.tracks.forEach(t=>{if(t.s===p.i)n++}));
+    $('lMsg').textContent='“'+p.name+'” agora é o Som '+(p.i+1)+(n>1?' (muda em todos os loops que usam esse som)':'')+'.';
+    lBuild();if(!running)preview(p);
+  }catch(err){$('lMsg').textContent='Não consegui abrir esse arquivo. Tente WAV, MP3 ou M4A.'}
 });
 $('mClear').onclick=()=>{const p=editing;if(!p)return;if(ctx)stopVoice(p,ctx.currentTime);p.state='idle';p.buffer=null;p.bytes=null;p.demo=null;p.fileName='';p.name='';$('mName').value='';$('mInfo').textContent='Nenhum áudio';view(p);savePad(p)};
 $('mPrev').onclick=()=>{if(editing)preview(editing)};
