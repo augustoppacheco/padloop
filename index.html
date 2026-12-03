@@ -97,6 +97,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:none;border-ra
 #tap{height:44px;border-radius:14px;font-size:13px;font-weight:800;letter-spacing:.08em;padding:0 14px}
 .beatviz{display:flex;flex-direction:column;gap:10px;align-items:flex-end}
 .dots{display:flex;gap:8px}
+.dots.many{gap:4px;flex-wrap:wrap;max-width:240px}.dots.many .dot{width:10px;height:10px}.nogap .dots.many>*{margin-right:4px}
 .dot{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.1);transition:background .04s,box-shadow .04s}
 .dot.on{background:var(--l);box-shadow:0 0 14px var(--l)}
 .dot.on.one{background:var(--acc);box-shadow:0 0 16px var(--acc)}
@@ -306,7 +307,7 @@ details summary{cursor:pointer;color:var(--txt);font-weight:700}
     <button id="play">▶ Tocar</button>
     <button id="stopPads">Parar loop</button>
     <button id="clickTog" class="tog">Clique</button>
-    <select id="sig"><option value="2/4">2/4</option><option value="3/4">3/4</option><option value="4/4">4/4</option><option value="4/8">4/8</option><option value="6/8">6/8</option><option value="8/4">8/4</option></select>
+    <select id="sig"><option value="2/4">2/4</option><option value="3/4">3/4</option><option value="4/4">4/4</option><option value="4/8">4/8</option><option value="6/8">6/8</option><option value="8/4">8/4</option><option value="16/4">16/4</option></select>
   </div>
   <p class="mut" style="margin:12px 0 0">Cada botão toca um loop que você monta no ⚙. Ele entra sempre no começo do próximo compasso, e só um toca por vez: tocar em outro troca no compasso seguinte.</p>
 </div>
@@ -631,7 +632,7 @@ function stopVoice(p,t){if(p.voice){fadeOut(p.voice,t);p.voice=null}}
    As batidas seguem o BPM: mudou o andamento, o loop acelera/desacelera junto. */
 const LKEY=NPADS===16?'padloop_ipad_loops':'padloop_loops';
 const LOOK=0.2;   // quanto o agendador olha à frente (s). Folga pra iPad antigo/tela travando não atrasar o som.
-function emptyBar(){const a=[];for(let k=0;k<32;k++)a.push(0);return a}   // até 8 tempos × 4 semicolcheias
+function emptyBar(){const a=[];for(let k=0;k<64;k++)a.push(0);return a}   // até 16 tempos × 4 semicolcheias
 /* aumentou a duração: os compassos novos repetem o que já existe */
 function growBars(tr,n){const m=tr.st.length;for(let k=m;k<n;k++)tr.st.push(m?tr.st[k%m].slice():emptyBar())}
 function newLoop(i){return{i,name:'',color:COLORS[i%COLORS.length],bars:1,sub:2,tracks:[]}}
@@ -648,7 +649,7 @@ if(!Array.isArray(loops))loops=defaultLoops();
 function fixLoops(){while(loops.length<NPADS)loops.push(newLoop(loops.length));loops.length=NPADS;
   loops.forEach((l,i)=>{if(!l||typeof l!=='object')l=loops[i]=newLoop(i);l.i=i;l.bars=[1,2,4,8].indexOf(+l.bars)>=0?+l.bars:1;l.sub=+l.sub===4?4:2;if(!l.color)l.color=COLORS[i%COLORS.length];
     l.tracks=(Array.isArray(l.tracks)?l.tracks:[]).filter(tr=>tr&&tr.s>=0&&tr.s<NPADS);
-    l.tracks.forEach(tr=>{if(!Array.isArray(tr.st))tr.st=[];growBars(tr,l.bars);if(tr.vol==null)tr.vol=1})})}
+    l.tracks.forEach(tr=>{if(!Array.isArray(tr.st))tr.st=[];growBars(tr,l.bars);tr.st.forEach(r=>{if(Array.isArray(r))while(r.length<64)r.push(0)});if(tr.vol==null)tr.vol=1})})}
 fixLoops();
 function saveLoops(){try{localStorage.setItem(LKEY,JSON.stringify(loops,(k,v)=>k.charAt(0)==='_'?undefined:v))}catch(e){}}
 
@@ -673,7 +674,7 @@ function loopBeat(b,t,lateT){
       hit(l,tr,tq)}}}
 function scheduleBeat(b,t){
   const bib=b%S.beats,atBar=bib===0;
-  const mid=(S.sig==='4/8'&&bib===2)||(S.sig==='8/4'&&bib===4);  // acento leve: 4/8 no 3, 8/4 no 5
+  const mid=(S.sig==='4/8'&&bib===2)||(S.sig==='8/4'&&bib===4)||(S.sig==='16/4'&&bib%4===0);  // acento leve: 4/8 no 3, 8/4 no 5, 16/4 no 5, 9 e 13
   if(S.clickOn)beep(clickBus,t,atBar?1650:mid?1320:1050,0.05,atBar?1:mid?0.85:0.7);
   if(atBar&&amb.pending!==null&&!amb.loading[amb.pending])ambGo(amb.pending,t);
   if(atBar){L.lastBar={b,t};
@@ -788,7 +789,7 @@ safeTap($('hub'),()=>hubTap());
 
 /* ---------- draw loop ---------- */
 function buildBars(n){const d=$('bars');d.innerHTML='';for(let i=0;i<n;i++){const x=document.createElement('div');x.className='bar';x.textContent=i+1;d.appendChild(x)}d._n=n}
-function buildDots(){const d=$('dots');d.innerHTML='';for(let i=0;i<S.beats;i++){const x=document.createElement('div');x.className='dot'+(i===0?' one':'');d.appendChild(x)}}
+function buildDots(){const d=$('dots');d.innerHTML='';d.classList.toggle('many',S.beats>8);for(let i=0;i<S.beats;i++){const x=document.createElement('div');x.className='dot'+(i===0?' one':'');d.appendChild(x)}}
 function frame(){requestAnimationFrame(frame);try{frame1()}catch(e){if(__errs.length<50)__errs.push('tela: '+e.message)}}
 let heard=null;   // o tempo do clique que está soando agora (com qual loop estava)
 function frame1(){
@@ -833,7 +834,7 @@ function lBuild(){
   const tabs=$('lBarTabs');tabs.innerHTML='';for(let b=0;b<l.bars;b++){const x=document.createElement('button');x.dataset.v=String(b);x.textContent=b+1;x.onclick=()=>{lBar=b;lBuild()};tabs.appendChild(x)}
   segView('lBarTabs',String(lBar));$('lBarRow').style.display=l.bars>1?'':'none';
   const wrap=$('lTracks');wrap.innerHTML='';stepEls=[];
-  const bpb=S.beats,stp=4/l.sub,per=l.sub===4?2:(bpb<=4?bpb:Math.ceil(bpb/2)),cols=per*l.sub;
+  const bpb=S.beats,stp=4/l.sub,per=l.sub===4?2:(bpb<=4?bpb:bpb%4===0?4:Math.ceil(bpb/2)),cols=per*l.sub;
   l.tracks.forEach((tr,ti)=>{
     const box=document.createElement('div');box.className='trk';
     const hd=document.createElement('div');hd.className='trh';
